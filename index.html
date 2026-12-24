@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#172033">
+  <meta name="description" content="Study AI の端末性能・オフライン動作確認用試作版">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <title>Study AI — 動作テスト</title>
+  <style>
+    :root { color-scheme: dark; --bg:#101827; --panel:#1b273a; --line:#34445d; --muted:#aab7ca; --good:#6ee7b7; --warn:#fbbf24; --bad:#fca5a5; }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--bg); color:#f5f7fb; font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); }
+    main { max-width:680px; margin:0 auto; }
+    header { padding:26px 4px 18px; }
+    .eyebrow { color:#9fb4d2; font-size:12px; letter-spacing:.12em; font-weight:700; }
+    h1 { font-size:28px; margin:6px 0 4px; }
+    h2 { font-size:17px; margin:0 0 12px; }
+    p { color:var(--muted); margin:6px 0 0; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:17px; margin:12px 0; }
+    .status { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); }
+    .status:last-child { border:0; padding-bottom:0; }
+    .value { text-align:right; font-weight:650; overflow-wrap:anywhere; }
+    .pill { display:inline-block; border-radius:99px; padding:3px 9px; font-size:12px; font-weight:700; background:#34445d; color:#e7eef9; }
+    .ok { color:var(--good); } .warning { color:var(--warn); } .error { color:var(--bad); }
+    button { width:100%; border:0; border-radius:12px; padding:14px 16px; color:#101827; background:#c7d8f4; font-size:16px; font-weight:750; margin-top:10px; }
+    button:active { opacity:.8; }
+    .small { font-size:13px; }
+    code { color:#d5e3fa; overflow-wrap:anywhere; }
+    footer { color:#8fa0b8; font-size:12px; padding:16px 4px; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">STUDY AI / PROTOTYPE 0.1</div>
+    <h1>端末・オフライン動作テスト</h1>
+    <p>AI本体を入れる前に、このiPhoneで必要な機能が使えるか確認する。</p>
+  </header>
+
+  <section class="card">
+    <h2>端末の状態</h2>
+    <div class="status"><span>インターネット接続</span><span class="value" id="network">確認中…</span></div>
+    <div class="status"><span>WebGPU（AI計算機能）</span><span class="value" id="webgpu">確認中…</span></div>
+    <div class="status"><span>Service Worker（オフライン用）</span><span class="value" id="sw">確認中…</span></div>
+    <div class="status"><span>ブラウザ内ストレージ</span><span class="value" id="storage">確認中…</span></div>
+    <div class="status"><span>端末内ファイル領域（OPFS）</span><span class="value" id="opfs">確認中…</span></div>
+  </section>
+
+  <section class="card">
+    <h2>オフライン画面テスト</h2>
+    <p id="offlineText">このページを一度開いたあと、機内モードにして再読み込みしてみてね。</p>
+    <button id="refresh">状態を再チェック</button>
+  </section>
+
+  <section class="card">
+    <h2>この試作版で分かること</h2>
+    <p>WebGPUが使えるか、アプリ画面をオフラインで開けるか、ブラウザがどの程度の保存領域を確保できるかを調べる。AIモデルの実行速度や対応可否は、モデルを読み込む次の段階で検証する。</p>
+  </section>
+
+  <footer>
+    Study AI は試作中。表示される保存容量はブラウザが報告する目安で、AIモデルに全量を使える保証ではありません。
+  </footer>
+</main>
+<script>
+const set = (id, html) => { document.getElementById(id).innerHTML = html; };
+const pill = (text, cls='') => `<span class="pill ${cls}">${text}</span>`;
+
+async function check() {
+  set('network', navigator.onLine ? pill('オンライン','ok') : pill('オフライン','warning'));
+  set('webgpu', '確認中…');
+  if ('gpu' in navigator) {
+    try {
+      const adapter = await navigator.gpu.requestAdapter();
+      set('webgpu', adapter ? pill('利用可能','ok') : pill('APIあり・利用可能なGPUなし','warning'));
+    } catch (e) {
+      set('webgpu', pill('確認エラー','error'));
+    }
+  } else {
+    set('webgpu', pill('非対応または無効','error'));
+  }
+
+  if ('serviceWorker' in navigator) {
+    if (location.protocol === 'https:' || location.hostname === 'localhost') {
+      try {
+        const reg = await navigator.serviceWorker.register('./sw.js');
+        set('sw', pill(reg.active ? '登録済み' : '登録処理中','ok'));
+      } catch (e) {
+        set('sw', pill('登録できません','warning'));
+      }
+    } else {
+      set('sw', pill('HTTPS接続が必要','warning'));
+    }
+  } else {
+    set('sw', pill('非対応','error'));
+  }
+
+  if (navigator.storage && navigator.storage.estimate) {
+    try {
+      const est = await navigator.storage.estimate();
+      const used = est.usage || 0, quota = est.quota || 0;
+      const fmt = n => n >= 1024**3 ? (n/1024**3).toFixed(2)+' GB' : (n/1024**2).toFixed(1)+' MB';
+      set('storage', `<span>${fmt(used)} 使用 / ${quota ? fmt(quota)+' 目安' : '上限不明'}</span>`);
+    } catch(e) { set('storage', pill('取得できません','warning')); }
+  } else {
+    set('storage', pill('容量API非対応','warning'));
+  }
+
+  set('opfs', navigator.storage && navigator.storage.getDirectory ? pill('利用可能','ok') : pill('非対応または無効','warning'));
+  document.getElementById('offlineText').textContent = navigator.onLine
+    ? '現在オンライン。ページを一度読み込んだあと、機内モードにして再読み込みしてみてね。'
+    : '現在オフライン。画面が表示されていれば、オフライン用ファイルの読み込みに成功している可能性が高いよ。';
+}
+document.getElementById('refresh').addEventListener('click', check);
+window.addEventListener('online', check);
+window.addEventListener('offline', check);
+check();
+</script>
+</body>
+</html>
