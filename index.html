@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#172033">
 <link rel="manifest" href="./manifest.json">
-<title>Study AI — 日本語モデル試験 v0.4</title>
+<title>Study AI — 日本語モデル試験 v0.5</title>
 <style>
 :root{color-scheme:dark;--bg:#101827;--panel:#1b273a;--line:#34445d;--muted:#aab7ca}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f7fb;font:16px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;padding:env(safe-area-inset-top) 14px calc(24px + env(safe-area-inset-bottom))}
@@ -17,10 +17,10 @@ textarea{width:100%;min-height:100px;resize:vertical;border:1px solid var(--line
 </style>
 </head>
 <body><main>
-<header><div class="muted small">STUDY AI / JAPANESE MODEL TEST 0.4</div><h1>日本語AIモデル試験</h1><p>実行エンジンの版を固定して、前回の読み込みエラーを切り分けるテスト。</p></header>
+<header><div class="muted small">STUDY AI / JAPANESE MODEL TEST 0.5</div><h1>日本語AIモデル試験</h1><p>実行エンジンの版を固定して、前回の読み込みエラーを切り分けるテスト。</p></header>
 <section class="card">
 <b>使用モデル：Gemma 3 270M Japanese Fine-tuned v2</b>
-<p class="small">モデルは前回と同じ。WebLLMをv0.2.81に固定して、モデル内WASMとの互換性を再確認するよ。</p>
+<p class="small">モデルは前回と同じ。WebLLMをv0.2.81に固定し、モデルのウィンドウ設定を調整したテスト。</p>
 <button id="load">① 日本語AIをダウンロードして読み込む</button>
 <div class="bar"><div class="fill" id="fill"></div></div>
 <div id="log" aria-live="polite">まだモデルは読み込まれていません。</div>
@@ -39,7 +39,11 @@ const customModel={
   model_id:"gemma3-270m-japanese-v2",
   model_lib:"https://huggingface.co/UMASHIKA/gemma3-270m-japanese-webllm-02/resolve/main/gemma3-270m-japanese-q4f32_1-ctx4k-webgpu.wasm",
   vram_required_MB:900,
-  low_resource_required:true
+  low_resource_required:true,
+  overrides:{
+    context_window_size:4096,
+    sliding_window_size:-1
+  }
 };
 function status(t){$("log").textContent=t}
 function progress(p){const pct=Math.max(0,Math.min(100,Math.round((p.progress||0)*100)));$("fill").style.width=pct+"%";status((p.text||"モデルを準備中…")+(p.progress!=null?" "+pct+"%":""))}
