@@ -1,12 +1,1 @@
-{
-  "name": "Study AI - 動作テスト",
-  "short_name": "Study AI",
-  "lang": "ja",
-  "start_url": "./index.html",
-  "display": "standalone",
-  "background_color": "#101827",
-  "theme_color": "#172033",
-  "icons": [
-    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
-  ]
-}
+{"name":"Study AI Model Test","short_name":"Study AI","lang":"ja","start_url":"./index.html","display":"standalone","background_color":"#101827","theme_color":"#172033"}
