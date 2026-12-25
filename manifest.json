@@ -1,1 +1,8 @@
-{"name":"Study AI Japanese Model Test","short_name":"Study AI","lang":"ja","start_url":"./index.html","display":"standalone","background_color":"#101827","theme_color":"#172033"}
+{
+  "name": "Study AI wllama Test",
+  "short_name": "StudyAI Test",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#10151d",
+  "theme_color": "#10151d"
+}
