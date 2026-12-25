@@ -3,42 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Study AI wllama検証版</title>
+<title>Study AI 診断版</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;padding:20px 16px 48px;background:#10151d;color:#eef3f8;font:16px system-ui,-apple-system,sans-serif;max-width:760px;margin:auto}
-h1{font-size:22px;margin:8px 0}p{line-height:1.55;color:#c5cfda}.card{background:#1b2532;border:1px solid #334254;border-radius:14px;padding:16px;margin:14px 0}
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;padding:20px 16px 48px;background:#10151d;color:#eef3f8;font:16px system-ui,-apple-system,sans-serif;max-width:760px;margin:auto}
+h1{font-size:22px;margin:8px 0}p{line-height:1.55;color:#c5cfda}
+.card{background:#1b2532;border:1px solid #334254;border-radius:14px;padding:16px;margin:14px 0}
 button{border:0;border-radius:10px;background:#3276c8;color:white;padding:13px 16px;font-size:16px;font-weight:650;width:100%;margin:6px 0}
-button:disabled{opacity:.45}textarea{width:100%;min-height:100px;border-radius:10px;border:1px solid #526275;background:#0c121a;color:#fff;padding:12px;font:16px system-ui}
-#status{white-space:pre-wrap;color:#9ed5ff;font-size:14px}#progress{height:10px;background:#0c121a;border-radius:20px;overflow:hidden;margin:10px 0}#bar{height:100%;width:0;background:#51c49a}
+button:disabled{opacity:.45}
+textarea{width:100%;min-height:100px;border-radius:10px;border:1px solid #526275;background:#0c121a;color:#fff;padding:12px;font:16px system-ui}
+#status,#debug{white-space:pre-wrap;overflow-wrap:anywhere;color:#9ed5ff;font-size:14px}
+#progress{height:10px;background:#0c121a;border-radius:20px;overflow:hidden;margin:10px 0}
+#bar{height:100%;width:0;background:#51c49a}
 #answer{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c121a;padding:14px;border-radius:10px;min-height:70px;line-height:1.6}
-.small{font-size:13px;color:#aab7c5}.warn{color:#ffd18a}.tag{display:inline-block;border:1px solid #53677d;border-radius:20px;padding:3px 9px;font-size:12px;color:#c5d8ee}
+.small{font-size:13px;color:#aab7c5}.warn{color:#ffd18a}
 </style>
 </head>
 <body>
-<h1>Study AI — wllama実機検証</h1>
-<p>iPhone Safari向けの独立テスト版。既存のStudy AI v0.5は変更しません。</p>
+<h1>Study AI — 生成診断版</h1>
+<p>既存モデルを使い、回答の受け取り方を診断します。モデルの再ダウンロードが必要になる場合があります。</p>
 <div class="card">
- <span class="tag">Qwen3.5 0.8B Q4_K_M</span>
- <p>初回は約530MBをダウンロードします。Wi‑Fi接続・十分な空き容量・充電しながらの実行を推奨します。</p>
- <p class="small warn">モデル読み込みでSafariが終了する可能性があります。繰り返し試さず、1回失敗したら画面の状態を確認してください。</p>
- <button id="load">AIをダウンロードして読み込む</button>
- <div id="progress"><div id="bar"></div></div>
- <div id="status">未読み込み</div>
+<button id="load">AIを読み込む</button>
+<div id="progress"><div id="bar"></div></div>
+<div id="status">未読み込み</div>
 </div>
 <div class="card">
- <p><b>質問テスト</b></p>
- <textarea id="prompt">こんにちは。日本語で短く自己紹介してください。</textarea>
- <button id="send" disabled>質問する</button>
- <div id="answer">AIの回答がここに表示されます。</div>
+<p><b>質問テスト</b></p>
+<textarea id="prompt">水素と酸素から水ができる化学反応式を教えて。係数も説明して。</textarea>
+<button id="send" disabled>質問する</button>
+<div id="answer">AIの回答がここに表示されます。</div>
 </div>
-<div class="card small">
- <b>このテストで確認すること</b>
- <ul>
-  <li>Safariでモデルを最後まで読み込めるか</li>
-  <li>日本語で回答を生成できるか</li>
-  <li>数学の簡単な計算を処理できるか</li>
- </ul>
- <p>モデルのダウンロードと初回起動には通信が必要です。モデルが保存されれば、以後の推論を端末内で行える可能性があります。完全なオフライン動作は別途確認します。</p>
+<div class="card">
+<b>診断情報</b>
+<div id="debug">まだ診断していません。</div>
 </div>
 <script type="module">
 const statusEl=document.querySelector('#status');
@@ -46,20 +43,21 @@ const bar=document.querySelector('#bar');
 const loadBtn=document.querySelector('#load');
 const sendBtn=document.querySelector('#send');
 const answerEl=document.querySelector('#answer');
+const debugEl=document.querySelector('#debug');
 let engine=null;
-function status(s){statusEl.textContent=s}
+const status=s=>statusEl.textContent=s;
+const showDebug=v=>{try{debugEl.textContent=typeof v==='string'?v:JSON.stringify(v,null,2)}catch{debugEl.textContent=String(v)}};
 loadBtn.addEventListener('click',async()=>{
  if(engine)return;
  loadBtn.disabled=true;
  try{
   status('wllamaを準備中…');
-  const [{Wllama}, wasmMod] = await Promise.all([
+  const [{Wllama},wasmMod]=await Promise.all([
    import('https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/index.js'),
    import('https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/wasm-from-cdn.js')
   ]);
   engine=new Wllama(wasmMod.default,{parallelDownloads:1});
-  engine.setCompat('default');
-  status('Qwen3.5 0.8Bをダウンロード・読み込み中…');
+  status('Qwen3.5 0.8Bを確認・読み込み中…');
   await engine.loadModelFromHF(
    {repo:'unsloth/Qwen3.5-0.8B-GGUF',quant:'Q4_K_M'},
    {n_ctx:1024,n_threads:1,n_batch:64,n_ubatch:32,parallelDownloads:1,
@@ -71,9 +69,11 @@ loadBtn.addEventListener('click',async()=>{
   );
   status('読み込み完了。質問できます。');
   sendBtn.disabled=false;
+  showDebug('モデル読み込み成功。次に質問を送ってください。');
  }catch(e){
   engine=null;
-  status('読み込み失敗：'+(e?.message||String(e))+'\nこの画面をスクリーンショットで送ってください。何度も再試行しないでください。');
+  status('読み込み失敗：'+(e?.message||String(e)));
+  showDebug({name:e?.name,message:e?.message,stack:e?.stack});
   loadBtn.disabled=false;
  }
 });
@@ -81,24 +81,31 @@ sendBtn.addEventListener('click',async()=>{
  if(!engine)return;
  sendBtn.disabled=true;
  answerEl.textContent='回答を生成中…';
+ showDebug('生成リクエスト送信中…');
  try{
   const prompt=document.querySelector('#prompt').value.trim();
-  const stream=await engine.createChatCompletion({
+  const response=await engine.createChatCompletion({
    messages:[
-    {role:'system',content:'あなたは日本語で丁寧に説明する学習支援AIです。分からないことを作り話せず、計算は途中式を確認します。'},
+    {role:'system',content:'あなたは日本語で丁寧に説明する学習支援AIです。'},
     {role:'user',content:prompt}
    ],
-   max_tokens:180,temperature:0.3,top_p:0.9,stream:true
+   max_tokens:180,temperature:0.3,top_p:0.9
   });
-  let out='';
-  answerEl.textContent='';
-  for await(const chunk of stream){
-   const delta=chunk.choices?.[0]?.delta?.content||'';
-   out+=delta;answerEl.textContent=out;
-  }
-  if(!out)answerEl.textContent='回答が空でした。';
- }catch(e){answerEl.textContent='生成エラー：'+(e?.message||String(e));}
- sendBtn.disabled=false;
+  const content=response?.choices?.[0]?.message?.content;
+  answerEl.textContent=(typeof content==='string'&&content.trim())?content:'回答本文を取得できませんでした。診断情報を確認してください。';
+  showDebug({
+   responseType:typeof response,
+   responseKeys:response?Object.keys(response):[],
+   choices:response?.choices?.length??null,
+   firstChoice:response?.choices?.[0]??null
+  });
+ }catch(e){
+  answerEl.textContent='生成エラー：'+(e?.message||String(e));
+  showDebug({name:e?.name,message:e?.message,stack:e?.stack});
+ }finally{
+  sendBtn.disabled=false;
+ }
 });
 </script>
-</body></html>
+</body>
+</html>
